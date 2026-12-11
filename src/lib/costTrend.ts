@@ -1,9 +1,9 @@
 import {
-  addDays, addMonths, addWeeks, addYears, format, parseISO,
+  addMonths, addWeeks, addYears, format,
   startOfMonth, startOfWeek, startOfYear, subMonths, subWeeks, subYears,
 } from 'date-fns';
 import type { Subscription } from '../types';
-import { isOnOrBeforeSubscriptionEnd } from './subscriptionDates';
+import { getOccurrences } from './recurrence';
 
 export type TrendPeriod = 'week' | 'month' | 'year';
 
@@ -19,9 +19,8 @@ const PERIODS = {
   year: { points: 5, start: startOfYear, back: subYears, forward: addYears, key: 'yyyy', label: 'yyyy' },
 };
 
-const ADD = { days: addDays, weeks: addWeeks, months: addMonths, years: addYears };
-
-// dueDate is the first charge: count payments forward from it up to today
+// dueDate is the first charge: count payments forward from it up to today,
+// on the same dates as the calendar and reminders
 export function computeCostTrend(
   subscriptions: Subscription[],
   period: TrendPeriod,
@@ -41,16 +40,9 @@ export function computeCostTrend(
     if (sub.included === false) continue;
 
     const amount = Number(sub.amount);
-    const anchor = parseISO(sub.dueDate || sub.due_date || '');
-    const every = sub.intervalValue || sub.interval_value || 1;
-    const unit = sub.intervalUnit || sub.interval_unit || 'months';
-    const add = ADD[unit as keyof typeof ADD] ?? addMonths;
-    if (!amount || isNaN(anchor.getTime()) || every <= 0) continue;
+    if (!amount) continue;
 
-    // Always step from the anchor so the 31st does not drift to the 28th
-    for (let n = 0; ; n++) {
-      const payment = add(anchor, n * every);
-      if (payment > today || !isOnOrBeforeSubscriptionEnd(payment, sub)) break;
+    for (const payment of getOccurrences(sub, today)) {
       const point = byKey.get(keyOf(payment));
       if (point) point.amount += amount;
     }

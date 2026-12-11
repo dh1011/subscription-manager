@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { computeCostTrend } from './costTrend';
 import type { Subscription } from '../types';
+import { shouldNotifyOnDate } from './notifications';
+import { getBillingDaysInMonth } from './recurrence';
 
 const sub = (dueDate: string, amount: number, intervalUnit: string, extra: Partial<Subscription> = {}): Subscription => ({
   name: 'x', amount, dueDate, intervalUnit, intervalValue: 1, autopay: false, notify: false, currency: 'EUR', ...extra,
@@ -29,9 +31,30 @@ test('stops at the end date and skips excluded subscriptions', () => {
   assert.deepEqual(amounts([ended, excluded], 'month', today).slice(-4), [5, 5, 0, 0]);
 });
 
-test('end-of-month billing dates do not drift', () => {
-  const points = computeCostTrend([sub('2026-01-31', 1, 'months', { endDate: '2026-04-29' })], 'month', today);
-  assert.deepEqual(points.filter((p) => p.amount).map((p) => p.key), ['2026-01', '2026-02', '2026-03']);
+test('Jan 31 charges land on the same dates in chart, calendar and reminders', () => {
+  const monthly = sub('2026-01-31', 1, 'months', { notify: true });
+  const until = new Date(2026, 4, 31);
+  const chart = computeCostTrend([monthly], 'month', until);
+
+  const calendar = [0, 1, 2, 3, 4].map((month) => getBillingDaysInMonth(monthly, 2026, month));
+  assert.deepEqual(calendar, [[31], [28], [28], [28], [28]]);
+
+  calendar.forEach((days, month) => {
+    const key = `2026-${String(month + 1).padStart(2, '0')}`;
+    assert.equal(chart.find((p) => p.key === key)?.amount, days.length, key);
+    for (let day = 1; day <= new Date(2026, month + 1, 0).getDate(); day++) {
+      assert.equal(shouldNotifyOnDate(monthly, new Date(2026, month, day)), days.includes(day), `${key}-${day}`);
+    }
+  });
+});
+
+test('invalid repeat intervals add nothing', () => {
+  for (const extra of [{ intervalValue: 0 }, { intervalValue: -1 }, { intervalValue: 1.5 }, { intervalValue: Number.NaN }]) {
+    assert.deepEqual(amounts([sub('2026-01-15', 5, 'months', extra)], 'month', today), Array(12).fill(0), JSON.stringify(extra));
+    assert.deepEqual(getBillingDaysInMonth(sub('2026-01-15', 5, 'months', extra), 2026, 0), []);
+  }
+  const unknownUnit = sub('2026-11-15', 5, 'fortnights');
+  assert.deepEqual(amounts([unknownUnit], 'month', today).slice(-2), [5, 0]);
 });
 
 test('weekly view keeps payments across the new year', () => {
