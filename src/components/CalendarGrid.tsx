@@ -1,10 +1,10 @@
 import React from 'react';
 import { getDaysInMonth, getFirstDayOfMonth } from '../lib/dateUtils';
-import { parseISO, addDays, addMonths, addYears, subMonths, isSameMonth, getDate, set, format } from 'date-fns';
+import { addMonths, subMonths, isSameMonth, format } from 'date-fns';
 import { Icon } from '@iconify-icon/react';
 import styles from './CalendarGrid.module.css';
 import { Subscription as AppSubscription } from '@/types';
-import { getSubscriptionEndDate } from '@/lib/subscriptionDates';
+import { getBillingDaysInMonth } from '@/lib/recurrence';
 
 interface CalendarSubscription {
   id?: number | string;
@@ -35,71 +35,23 @@ function CalendarGrid({ subscriptions, onDateClick, currentDate, onMonthChange }
   // Map subscriptions by date
   const subscriptionsByDate: { [key: number]: CalendarSubscription[] } = {};
   
-  subscriptions.forEach((sub, index) => {
-    // Check for dueDate property with type safety
-    const dueDate = sub.dueDate || (sub as any).due_date;
-    
-    if (dueDate) {
-      try {
-        let currentDate = parseISO(dueDate);
-        
-        // Set the currentDate time to noon to avoid timezone issues
-        currentDate = set(currentDate, { hours: 12, minutes: 0, seconds: 0, milliseconds: 0 });
+  subscriptions.forEach(sub => {
+    const intervalValue = sub.intervalValue ?? sub.interval_value;
 
-        const subscriptionEndDate = getSubscriptionEndDate(sub);
-        const monthEndDate = set(new Date(year, month + 1, 0), { hours: 12, minutes: 0, seconds: 0, milliseconds: 0 });
-        const endDate = subscriptionEndDate && subscriptionEndDate < monthEndDate
-          ? set(subscriptionEndDate, { hours: 12, minutes: 0, seconds: 0, milliseconds: 0 })
-          : monthEndDate;
-
-        // Get interval info - check both camelCase and snake_case properties
-        const intervalUnit = sub.intervalUnit || sub.interval_unit || 'months';
-        const intervalValue = sub.intervalValue || sub.interval_value || 1;
-        
-        while (currentDate <= endDate) {
-          if (isSameMonth(currentDate, new Date(year, month))) {
-            const dateKey = getDate(currentDate);
-            
-            if (!subscriptionsByDate[dateKey]) {
-              subscriptionsByDate[dateKey] = [];
-            }
-            
-            subscriptionsByDate[dateKey].push({
-              id: sub.id,
-              icon: sub.icon,
-              color: sub.color,
-              dueDate: dueDate,
-              intervalUnit: intervalUnit,
-              intervalValue: typeof intervalValue === 'string' ? parseInt(intervalValue, 10) : intervalValue
-            });
-          }
-
-          // Move to the next occurrence based on the interval
-          const intervalValueNumber = typeof intervalValue === 'string' ? parseInt(intervalValue, 10) : intervalValue;
-          
-          switch (intervalUnit) {
-            case 'days':
-              currentDate = addDays(currentDate, intervalValueNumber);
-              break;
-            case 'weeks':
-              currentDate = addDays(currentDate, intervalValueNumber * 7);
-              break;
-            case 'months':
-              currentDate = addMonths(currentDate, intervalValueNumber);
-              break;
-            case 'years':
-              currentDate = addYears(currentDate, intervalValueNumber);
-              break;
-            default:
-              currentDate = addDays(endDate, 1); // Stop the loop for non-recurring subscriptions
-          }
-        }
-      } catch (error) {
-        console.error(`Error processing subscription ${sub.id}:`, error);
+    getBillingDaysInMonth(sub, year, month).forEach(day => {
+      if (!subscriptionsByDate[day]) {
+        subscriptionsByDate[day] = [];
       }
-    } else {
-      console.log(`Subscription ${index} has no due date`);
-    }
+
+      subscriptionsByDate[day].push({
+        id: sub.id,
+        icon: sub.icon,
+        color: sub.color,
+        dueDate: sub.dueDate || sub.due_date,
+        intervalUnit: sub.intervalUnit || sub.interval_unit,
+        intervalValue: intervalValue === undefined ? undefined : Number(intervalValue)
+      });
+    });
   });
 
   const isCurrentMonth = isSameMonth(currentDate, today);

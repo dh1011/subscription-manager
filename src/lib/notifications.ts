@@ -1,9 +1,5 @@
 import { Agent, fetch as undiciFetch } from 'undici';
 import {
-  addDays,
-  addMonths,
-  addWeeks,
-  addYears,
   isAfter,
   isBefore,
   isSameDay,
@@ -13,6 +9,7 @@ import {
 } from 'date-fns';
 import { getDb } from '@/lib/db';
 import { formatLocalDate } from '@/lib/dateUtils';
+import { nextOccurrence, normalizeIntervalValue } from '@/lib/recurrence';
 import { NtfySettings, Subscription } from '@/types';
 
 type NotificationRequest = { method: string; headers?: Record<string, string>; body: string; signal?: AbortSignal };
@@ -111,31 +108,6 @@ const schedulerKey = '__subscriptionManagerNotificationScheduler';
 
 function trimTrailingSlashes(value: string): string {
   return value.replace(/\/+$/, '');
-}
-
-function normalizeIntervalValue(value: number | string | undefined): number | null {
-  const parsed = Number(value ?? 1);
-
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    return null;
-  }
-
-  return parsed;
-}
-
-function nextOccurrence(date: Date, value: number, unit: string): Date | null {
-  switch (unit) {
-    case 'days':
-      return addDays(date, value);
-    case 'weeks':
-      return addWeeks(date, value);
-    case 'months':
-      return addMonths(date, value);
-    case 'years':
-      return addYears(date, value);
-    default:
-      return null;
-  }
 }
 
 export function shouldNotifyOnDate(subscription: Subscription, referenceDate: Date): boolean {
