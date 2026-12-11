@@ -32,7 +32,7 @@ This project is a single-page web application built with **Next.js** for managin
 -   **Build:** `npm run build` - Creates a production-ready build.
 -   **Production Start:** `npm run start` - Runs the production server after building.
 -   **Linting:** `npm run lint` - Runs ESLint for code quality checks.
--   **Database Seeding:** `GET /api/seed` - Populates the database with mock subscription data for testing.
+-   **API Tests:** `npm run test:api` - Run against a disposable instance. The suite creates its own subscription fixture.
 -   **Docker:** Can be run via Docker Compose using the provided `docker-compose.yml`.
 
 ## Development Conventions

@@ -55,21 +55,14 @@ async function runTests() {
         assert(data.status === 'success' || data.message === 'Database initialized successfully', 'Failed to initialize DB');
     });
 
-    // 2. Seed Data
-    await test('GET /api/seed', async () => {
-        const res = await request('/api/seed');
-        const data = await res.json();
-        assert(data.message.includes('successfully'), 'Failed to seed data');
-    });
-
-    // 3. Get User Config
+    // 2. Get User Config
     await test('GET /api/user-configuration', async () => {
         const res = await request('/api/user-configuration');
         const data = await res.json();
         assert(data.currency === 'USD', 'Default currency should be USD');
     });
 
-    // 4. Update User Config
+    // 3. Update User Config
     await test('PUT /api/user-configuration', async () => {
         const newConfig = { currency: 'EUR', showCurrencySymbol: false };
         const res = await request('/api/user-configuration', {
@@ -86,7 +79,7 @@ async function runTests() {
         assert(verifyData.currency === 'EUR', 'Verified currency should be EUR');
     });
 
-    // 5. Create Subscription
+    // 4. Create Subscription
     let createdSubId;
     await test('POST /api/subscriptions', async () => {
         const newSub = {
@@ -117,7 +110,7 @@ async function runTests() {
         createdSubId = data.id;
     });
 
-    // 6. Get Subscription by ID
+    // 5. Get Subscription by ID
     await test('GET /api/subscriptions/[id]', async () => {
         assert(createdSubId, 'No created subscription ID');
         const res = await request(`/api/subscriptions/${createdSubId}`);
@@ -127,7 +120,7 @@ async function runTests() {
         assert(data.endDate === '2024-12-31', 'End date mismatch');
     });
 
-    // 7. Update Subscription
+    // 6. Update Subscription
     await test('PUT /api/subscriptions/[id]', async () => {
         assert(createdSubId, 'No created subscription ID');
         const updateData = {
@@ -151,7 +144,7 @@ async function runTests() {
         assert(data.endDate === '2025-01-31', 'End date should be updated');
     });
 
-    // 8. Get All Subscriptions
+    // 7. Get All Subscriptions
     await test('GET /api/subscriptions', async () => {
         const res = await request('/api/subscriptions');
         const data = await res.json();
@@ -162,7 +155,7 @@ async function runTests() {
         assert(found.endDate === '2025-01-31', 'List item should include end date');
     });
 
-    // 9. Delete Subscription
+    // 8. Delete Subscription
     await test('DELETE /api/subscriptions/[id]', async () => {
         assert(createdSubId, 'No created subscription ID');
         await request(`/api/subscriptions/${createdSubId}`, {
@@ -178,7 +171,7 @@ async function runTests() {
         }
     });
 
-    // 10. Notification Settings
+    // 9. Notification Settings
     await test('GET /api/ntfy-settings', async () => {
         const res = await request('/api/ntfy-settings');
         const data = await res.json();
@@ -186,7 +179,7 @@ async function runTests() {
         assert(data.domain, 'Should have a domain');
     });
 
-    // 11. Update NTFY Settings
+    // 10. Update NTFY Settings
     await test('PUT /api/ntfy-settings', async () => {
         const newSettings = { service: 'ntfy', topic: 'test-topic', domain: 'https://ntfy.sh' };
         const res = await request('/api/ntfy-settings', {
@@ -198,7 +191,7 @@ async function runTests() {
         assert(data.topic === 'test-topic', 'Topic should be updated');
     });
 
-    // 12. Update Gotify Settings
+    // 11. Update Gotify Settings
     await test('PUT /api/ntfy-settings with Gotify', async () => {
         const newSettings = {
             service: 'gotify',
